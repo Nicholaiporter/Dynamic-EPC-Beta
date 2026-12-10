@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBRE Dynamic EPC Portal — Concept Demo</title>
+<style>
+  :root{
+    --cbre-green:#003F2D;
+    --cbre-green-soft:#0C5A41;
+    --cbre-lime:#78BE43;
+    --ink:#1C1C1A;
+    --muted:#6B7570;
+    --bg:#FAFAF7;
+    --card:#FFFFFF;
+    --border:#E6E6DF;
+    --red:#9C4A42;
+    --red-bg:#FBF1EF;
+    --amber:#AD7F32;
+    --amber-bg:#FBF5E9;
+    --green:#3C6E47;
+    --green-bg:#EEF4EE;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:'Segoe UI', Helvetica, Arial, sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased;}
+  .topbar{background:var(--cbre-green); color:#fff; padding:18px 40px; display:flex; align-items:center; justify-content:space-between;}
+  .topbar .brand{font-weight:600; font-size:18px; letter-spacing:0.3px;}
+  .topbar .brand span{color:var(--cbre-lime); font-weight:700;}
+  .topbar .user{font-size:12.5px; opacity:0.8;}
+  .phase-note{background:#F3EFE2; border-bottom:1px solid #E3DCC4; color:#6B5B2E; font-size:11.5px; padding:7px 40px; text-align:center;}
+  .wrap{max-width:1100px; margin:0 auto; padding:36px 28px 70px;}
+
+  h1,h2,h3,h4{font-weight:600; letter-spacing:0.1px;}
+  .eyebrow{font-size:11px; text-transform:uppercase; letter-spacing:0.8px; color:var(--muted); margin-bottom:6px;}
+
+  /* ---------- Onboarding walkthrough ---------- */
+  .walkthrough{display:flex; gap:1px; margin-bottom:38px; background:var(--border); border:1px solid var(--border); border-radius:8px; overflow:hidden;}
+  .wstep{flex:1; background:var(--card); padding:16px 18px; cursor:pointer; transition:background .15s;}
+  .wstep:hover{background:#F7F7F2;}
+  .wstep .num{font-size:11px; color:var(--cbre-green); font-weight:700; margin-bottom:6px;}
+  .wstep h4{margin:0 0 3px; font-size:13px; color:var(--ink);}
+  .wstep p{margin:0; font-size:11.5px; color:var(--muted); line-height:1.4;}
+
+  .wmodal-overlay{display:none; position:fixed; inset:0; background:rgba(0,20,12,0.5); z-index:50; align-items:center; justify-content:center;}
+  .wmodal-overlay.active{display:flex;}
+  .wmodal{background:#fff; border-radius:8px; max-width:440px; width:92%; padding:30px; position:relative;}
+  .wmodal .close{position:absolute; top:14px; right:16px; cursor:pointer; color:var(--muted); font-size:16px;}
+  .wmodal h3{color:var(--cbre-green); margin-top:0; font-size:17px;}
+  .mock-input{width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:4px; margin:5px 0 14px; font-size:13.5px;}
+  .mock-btn{background:var(--cbre-green); color:#fff; border:none; padding:9px 18px; border-radius:4px; font-size:13px; cursor:default; font-weight:600;}
+  .mock-check{display:flex; align-items:center; gap:8px; margin:7px 0; font-size:12.5px; color:#444;}
+  .mock-check input{accent-color:var(--cbre-green);}
+
+  /* ---------- Headline + KPI row ---------- */
+  .headline-risk{font-size:15px; line-height:1.6; margin-bottom:28px; color:#333; padding-left:14px; border-left:3px solid var(--red);}
+  .headline-risk b{color:var(--red);}
+
+  .kpi-row{display:flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:30px;}
+  .kpi{flex:1; padding:16px 20px; border-right:1px solid var(--border);}
+  .kpi:last-child{border-right:none;}
+  .kpi .label{font-size:10.5px; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); margin-bottom:5px;}
+  .kpi .value{font-size:22px; font-weight:700; color:var(--ink);}
+  .kpi .value.red{color:var(--red);} .kpi .value.amber{color:var(--amber);} .kpi .value.green{color:var(--green);}
+
+  /* ---------- Panels ---------- */
+  .panel{margin-bottom:32px;}
+  .panel h3{margin:0 0 4px; color:var(--ink); font-size:15px;}
+  .panel .desc{font-size:12.5px; color:var(--muted); margin-bottom:14px;}
+  .chart-note{font-size:12px; color:var(--muted); line-height:1.6; margin-top:10px;}
+  .legend{display:flex; gap:20px; font-size:11.5px; color:var(--muted); margin-top:10px; flex-wrap:wrap;}
+  .legend .dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle;}
+  .indicative{font-size:10px; color:#999; font-style:italic;}
+  .chart-tooltip{
+    position:fixed; display:none; z-index:60; background:#fff; border:1px solid var(--border); border-radius:6px;
+    padding:10px 13px; font-size:11.5px; line-height:1.55; box-shadow:0 4px 16px rgba(0,0,0,0.12); max-width:240px; pointer-events:none;
+  }
+  .chart-tooltip b{display:block; font-size:12.5px; margin-bottom:4px; color:var(--ink);}
+  .chart-tooltip .ct-status{font-weight:600;}
+  .chart-tooltip .ct-status.ok{color:var(--green);} .chart-tooltip .ct-status.partial{color:var(--amber);} .chart-tooltip .ct-status.fail{color:var(--red);}
+  .chart-tooltip .ct-done{color:var(--muted); font-size:11px; margin-top:4px;}
+
+  .esg-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(230px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-top:4px;}
+  .esg-card{background:var(--card); padding:16px 18px;}
+  .esg-card h4{margin:0 0 5px; font-size:12.5px; color:var(--cbre-green);}
+  .esg-card p{margin:0; font-size:11.8px; color:#555; line-height:1.55;}
+
+  .sequence-panel{border:1px solid var(--border); border-radius:8px; padding:18px 20px; margin-bottom:32px; font-size:13px; line-height:1.65; color:#333; background:var(--card);}
+  .sequence-panel h4{margin:0 0 6px; color:var(--cbre-green); font-size:13.5px;}
+
+  /* ---------- Attention list ---------- */
+  .section-label{display:flex; align-items:center; gap:9px; margin:34px 0 14px; font-size:13px; font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:0.4px;}
+  .section-label .swatch{width:10px;height:10px;border-radius:2px;}
+  .section-count{font-weight:400; color:var(--muted); text-transform:none; letter-spacing:0;}
+
+  .building-card{border:1px solid var(--border); border-radius:8px; margin-bottom:10px; background:var(--card); overflow:hidden;}
+  .building-card .row{padding:15px 20px; display:grid; grid-template-columns:2fr 1fr 1fr 1fr auto; gap:16px; align-items:center; cursor:pointer;}
+  .dyn-wrap{display:flex; align-items:baseline; gap:6px;}
+  .dyn-arrow{color:var(--muted); font-size:11px;}
+  .b-metric .value.dynamic-changed{color:var(--green); transition:color .25s;}
+  .building-card.urgent .row{border-left:3px solid var(--red);}
+  .building-card.opportunity .row{border-left:3px solid var(--amber);}
+  .building-card.compliant .row{border-left:3px solid var(--green);}
+  .b-name{font-weight:600; font-size:13.5px;}
+  .b-addr{font-size:11.5px; color:var(--muted);}
+  .b-metric .label{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px;}
+  .b-metric .value{font-size:13.5px; font-weight:600;}
+  .b-metric .value.red{color:var(--red);} .b-metric .value.amber{color:var(--amber);} .b-metric .value.green{color:var(--green);}
+  .chevron{font-size:11px; color:var(--muted); transition:transform .15s;}
+  .building-card.open .chevron{transform:rotate(90deg);}
+
+  .building-detail{display:none; border-top:1px solid var(--border); padding:16px 20px 20px; background:#FAFAF8;}
+  .building-card.open .building-detail{display:block;}
+  .init-table{width:100%; border-collapse:collapse; font-size:12px; margin-bottom:14px;}
+  .init-table th{text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:0.3px; color:var(--muted); padding:5px 10px 5px 0; border-bottom:1px solid var(--border); font-weight:600;}
+  .init-table td{padding:7px 10px 7px 0; border-bottom:1px solid #EFEFE9;}
+  .init-table .tag{font-size:9.5px; padding:2px 7px; border-radius:10px; font-weight:600;}
+  .tag.profitable{background:var(--green-bg); color:var(--green);}
+  .tag.notprofitable{background:#F0F0EA; color:var(--muted);}
+
+  .contact-cta{display:flex; align-items:center; justify-content:space-between; gap:14px; padding-top:12px; border-top:1px dashed var(--border);}
+  .contact-cta .txt{font-size:12px; color:#444; max-width:70%; line-height:1.5;}
+  .cta-btn{background:var(--cbre-green); color:#fff; border:none; padding:9px 16px; border-radius:5px; font-size:12px; cursor:pointer; font-weight:600; white-space:nowrap; text-decoration:none; display:inline-block;}
+  .cta-btn.secondary{background:transparent; border:1px solid var(--border); color:var(--ink); font-weight:500;}
+  .sla-note{font-size:10px; color:var(--muted); margin-top:5px;}
+
+  footer{margin-top:44px; padding-top:18px; border-top:1px solid var(--border); font-size:10.5px; color:var(--muted); text-align:center;}
+
+  @media (max-width: 860px){
+    .kpi-row{flex-wrap:wrap;} .kpi{flex:50%; border-bottom:1px solid var(--border);}
+    .building-card .row{grid-template-columns:1fr; gap:8px;}
+    .walkthrough{flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">CBRE <span>Dynamic EPC Portal</span></div>
+  <div class="user">Signed in as: <b>[Client name] · [client@fund.com]</b></div>
+</div>
+<div class="phase-note">
+  This is a concept demo (Phase 1) with illustrative sample data. Phase 2 — live login, real-time data, and quote integration — is the funded next step.
+</div>
+
+<div class="wrap">
+
+  <div class="walkthrough">
+    <div class="wstep" onclick="openModal('m1')"><div class="num">01</div><h4>Email invitation</h4><p>Client receives a personal link to their dedicated portal.</p></div>
+    <div class="wstep" onclick="openModal('m2')"><div class="num">02</div><h4>Set password</h4><p>Account is already linked to their portfolio — client just sets a password.</p></div>
+    <div class="wstep" onclick="openModal('m3')"><div class="num">03</div><h4>Reporting needs</h4><p>Short questionnaire: which frameworks matter (GRESB, BREEAM, DGNB, EU Taxonomy, internal targets)?</p></div>
+    <div class="wstep" onclick="document.getElementById('dashboard-start').scrollIntoView({behavior:'smooth'})"><div class="num">04</div><h4>Landing dashboard</h4><p>Client lands here — what you see below.</p></div>
+  </div>
+
+  <div class="wmodal-overlay" id="m1"><div class="wmodal">
+    <span class="close" onclick="closeModal('m1')">✕</span>
+    <h3>Welcome to your CBRE Dynamic EPC Portal</h3>
+    <p style="font-size:13px; color:#444; line-height:1.65;">Dear [Client name],<br><br>
+    CBRE has set up a dedicated portal for your Danish real estate portfolio, with a live overview of energy ratings, regulatory requirements (MEPS) and value-creating improvement opportunities.<br><br>
+    <a href="#" style="color:var(--cbre-green); font-weight:700;">→ Set up your access</a></p>
+  </div></div>
+  <div class="wmodal-overlay" id="m2"><div class="wmodal">
+    <span class="close" onclick="closeModal('m2')">✕</span>
+    <h3>Set your password</h3>
+    <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">client@fund.com — already linked to your 6 Danish properties</div>
+    <label style="font-size:11.5px;">Password</label><input class="mock-input" type="password" placeholder="••••••••" disabled>
+    <label style="font-size:11.5px;">Confirm password</label><input class="mock-input" type="password" placeholder="••••••••" disabled>
+    <button class="mock-btn">Create account →</button>
+  </div></div>
+  <div class="wmodal-overlay" id="m3"><div class="wmodal">
+    <span class="close" onclick="closeModal('m3')">✕</span>
+    <h3>What matters to you?</h3>
+    <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">This tailors which insights we surface for you.</div>
+    <div class="mock-check"><input type="checkbox" checked disabled> GRESB reporting</div>
+    <div class="mock-check"><input type="checkbox" disabled> BREEAM In-Use</div>
+    <div class="mock-check"><input type="checkbox" checked disabled> DGNB</div>
+    <div class="mock-check"><input type="checkbox" checked disabled> EU Taxonomy / SFDR</div>
+    <div class="mock-check"><input type="checkbox" disabled> Internal net-zero / ESG targets (specify year)</div>
+    <button class="mock-btn" style="margin-top:8px;">Save and continue →</button>
+  </div></div>
+
+  <div id="dashboard-start"></div>
+
+  <div class="headline-risk">
+    <b>€1.7M</b> of your Danish portfolio is at risk of failing upcoming legal minimum energy standards (MEPS) —
+    <b>2 of 6</b> properties require action. Estimated total investment for full compliance: <b>€1.2M</b>,
+    with an expected payback under 9 years on the profitable measures.
+    <span class="indicative">Indicative estimate — confirmed on formal proposal.</span>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="label">Properties in portfolio</div><div class="value">6</div></div>
+    <div class="kpi"><div class="label">Non-compliant now</div><div class="value red">2</div></div>
+    <div class="kpi"><div class="label">Value-add opportunities</div><div class="value amber">3</div></div>
+    <div class="kpi"><div class="label">Portfolio-weighted rating</div><div class="value green">C</div></div>
+  </div>
+
+  <div class="panel">
+    <h3>Energy label expiry &amp; regulatory timeline</h3>
+    <div class="desc">When each property's current label expires, against upcoming legal minimums and the EU Taxonomy top-performer threshold.</div>
+    <div style="overflow-x:auto; position:relative;"><svg id="risk-chart" width="100%" height="340" viewBox="0 0 900 340"></svg><div id="chart-tooltip" class="chart-tooltip"></div></div>
+    <div class="legend">
+      <span><span class="dot" style="background:#9C4A42;"></span>Current official rating</span>
+      <span><span class="dot" style="background:#3C6E47;"></span>If renewed now with recommended measures</span>
+      <span>┈┈ Legal minimum (MEPS 2030 / 2033)</span>
+      <span>┈┈ EU Taxonomy top-performer threshold</span>
+    </div>
+    <p class="chart-note">Properties to the right of the dashed lines, but below the legal threshold, risk non-compliance before their current label even expires. The shaded band at top marks the EU Taxonomy "top-15%" opportunity zone. <span class="indicative">Source: official Danish energy label register. Demo data.</span></p>
+  </div>
+
+  <div class="panel">
+    <h3>What the rating means for your reporting</h3>
+    <div class="esg-grid">
+      <div class="esg-card"><h4>EU Taxonomy</h4><p>Pre-2021 buildings only count as "sustainable" with an A-rating (top 15% of national stock) or a ≥60% improvement in primary energy use.</p></div>
+      <div class="esg-card"><h4>SFDR (Article 8/9)</h4><p>The same A-rating / top-15% criterion is used as "do no significant harm" (DNSH) documentation in fund reporting.</p></div>
+      <div class="esg-card"><h4>GRESB</h4><p>Doesn't score the rating directly, but rewards documented consumption data and completed improvement measures — this portal provides exactly that record.</p></div>
+      <div class="esg-card"><h4>MEPS (legal minimum)</h4><p>190 kWh/m²/yr by 2030, 168 kWh/m²/yr by 2033 — a binding Danish requirement, not optional.</p></div>
+    </div>
+  </div>
+
+  <div class="sequence-panel">
+    <h4>How CBRE sequences the work</h4>
+    We don't just recommend the cheapest fix today — we align it with your <b>maintenance schedule</b>, equipment's <b>remaining technical life</b>,
+    any <b>planned renovations</b>, and upcoming <b>regulatory deadlines</b>, so work happens at the most capital-efficient time, not necessarily the earliest.
+    We then obtain <b>three independent quotes</b> per scope of work to ensure the most competitive price.
+  </div>
+
+  <div class="section-label"><span class="swatch" style="background:var(--red);"></span>Non-compliant now <span class="section-count">— requires action</span></div>
+  <div id="urgent-list"></div>
+
+  <div class="section-label"><span class="swatch" style="background:var(--amber);"></span>Value-add opportunities</div>
+  <div id="opportunity-list"></div>
+
+  <div class="section-label"><span class="swatch" style="background:var(--green);"></span>Compliant</div>
+  <div id="compliant-list"></div>
+
+  <footer>Data as of demo version · Source: Danish official energy label register · CBRE Denmark · All figures are indicative estimates, confirmed on formal proposal</footer>
+
+</div>
+
+<script>
+function openModal(id){ document.getElementById(id).classList.add('active'); }
+function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+function toggleCard(el){ el.classList.toggle('open'); }
+
+const CBRE_EMAIL = "Nicholai.porter@cbre.com";
+function mailto(buildingName, context){
+  const subject = encodeURIComponent(`Dynamic EPC Portal — compliance review request: ${buildingName}`);
+  const body = encodeURIComponent(
+`Hi Nicholai,
+
+Following the Dynamic EPC Portal, we would like CBRE to reassess the most cost-effective path to ${context} for ${buildingName}, including real contractor quotes rather than indicative figures.
+
+Could you confirm your availability for a review?
+
+Best regards,`
+  );
+  return `mailto:${CBRE_EMAIL}?subject=${subject}&body=${body}`;
+}
+
+// kWh/m2 -> label, flattened Erhverv scale for demo purposes
+const THRESHOLDS = [["A2020",41],["A2015",52],["A2010",72],["B",97],["C",135],["D",175],["E",230],["F",310],["G",Infinity]];
+function kwhToLabel(kwh){
+  for (const [label, max] of THRESHOLDS) if (kwh <= max) return label;
+  return "G";
+}
+
+const PORTFOLIO = [
+  { name:"Building 3", tier:"urgent", currentKwh:232, monthsToExpiry:6, gap:"42 kWh/m² to 2030 minimum", invest:"€640k",
+    initiatives:[
+      {m:"Roof insulation (+300mm)", inv:"€155k", sav:"€18k/yr", pb:"8.6 yrs", profitable:true, kwh:20},
+      {m:"Window & door replacement", inv:"€310k", sav:"€22k/yr", pb:"14 yrs", profitable:false, kwh:35},
+      {m:"Mechanical ventilation heat recovery upgrade", inv:"€175k", sav:"€14k/yr", pb:"12.5 yrs", profitable:false, kwh:15},
+    ]},
+  { name:"Building 1", tier:"urgent", currentKwh:198, monthsToExpiry:14, gap:"8 kWh/m² to 2030 minimum", invest:"€255k",
+    initiatives:[
+      {m:"External wall insulation", inv:"€140k", sav:"€16k/yr", pb:"8.8 yrs", profitable:true, kwh:18},
+      {m:"LED lighting retrofit", inv:"€35k", sav:"€9k/yr", pb:"3.9 yrs", profitable:true, kwh:10},
+      {m:"Heat pump installation", inv:"€80k", sav:"€6k/yr", pb:"13 yrs", profitable:false, kwh:25},
+    ]},
+  { name:"Building 6", tier:"opportunity", currentKwh:136.5, monthsToExpiry:20, gap:"EU Taxonomy A-level reachable", invest:"€630k",
+    initiatives:[
+      {m:"LED lighting retrofit", inv:"€40k", sav:"€11k/yr", pb:"3.6 yrs", profitable:true, kwh:10},
+      {m:"Solar PV installation", inv:"€410k", sav:"n/a (self-consumption)", pb:"9 yrs", profitable:true, kwh:40},
+      {m:"Roof insulation upgrade", inv:"€180k", sav:"€12k/yr", pb:"15 yrs", profitable:false, kwh:15},
+    ]},
+  { name:"Building 2", tier:"compliant", currentKwh:90, monthsToExpiry:40, gap:"Compliant through 2033", invest:"—", initiatives:[] },
+  { name:"Building 4", tier:"compliant", currentKwh:82, monthsToExpiry:52, gap:"Compliant through 2033", invest:"—", initiatives:[] },
+  { name:"Building 5", tier:"compliant", currentKwh:120, monthsToExpiry:30, gap:"Compliant through 2033", invest:"—", initiatives:[] },
+];
+
+function slug(name){ return name.replace(/[^a-zA-Z0-9]/g,''); }
+
+function renderRow(b){
+  const tier = b.tier;
+  const id = slug(b.name);
+  const currentLabel = kwhToLabel(b.currentKwh);
+
+  const metricsHTML = tier === 'compliant'
+    ? `<div class="b-metric"><div class="label">Status</div><div class="value green">${b.gap}</div></div>`
+    : `<div class="b-metric"><div class="label">Rating gap</div><div class="value ${tier==='urgent'?'red':'amber'}">${b.gap}</div></div>`;
+
+  let initRows = "";
+  b.initiatives.forEach((i,idx)=>{
+    initRows += `<tr>
+      <td><label style="display:flex; align-items:center; gap:7px; cursor:pointer;"><input type="checkbox" data-kwh="${i.kwh}" data-name="${i.m}" onchange="onToggle('${id}')" style="accent-color:var(--cbre-green);"> ${i.m}</label></td>
+      <td>${i.inv}</td><td>${i.sav}</td><td>${i.pb}</td>
+      <td><span class="tag ${i.profitable?'profitable':'notprofitable'}">${i.profitable?'Profitable':'Longer payback'}</span></td>
+    </tr>`;
+  });
+  const tableHTML = b.initiatives.length ? `
+    <table class="init-table">
+      <tr><th>EPC-recommended measure — mark as completed</th><th>Investment</th><th>Annual saving</th><th>Payback</th><th></th></tr>
+      ${initRows}
+    </table>
+    <p style="font-size:11.5px; color:var(--muted); margin:-6px 0 14px;">Tick measures as they're completed to see the live impact on this property's dynamic rating — and on the portfolio chart above.</p>` :
+    `<p style="font-size:12px; color:var(--muted);">No measures required — property is compliant through both the 2030 and 2033 thresholds.</p>`;
+
+  const ctaHTML = tier === 'compliant' ? '' : `
+    <div class="contact-cta">
+      <div class="txt">Ready to move forward? CBRE will reassess the most cost-effective path with real contractor quotes.</div>
+      <div>
+        <a class="cta-btn" href="${mailto(b.name, tier==='urgent' ? 'regulatory compliance' : 'the identified value-add opportunity')}">Contact CBRE</a>
+        <div class="sla-note">Opens a pre-filled email · we reply within 2 business days</div>
+      </div>
+    </div>`;
+
+  return `
+    <div class="building-card ${tier}" id="card-${id}">
+      <div class="row" onclick="toggleCard(this.parentElement)">
+        <div><div class="b-name">${b.name}</div><div class="b-addr">Demo Client Ltd. · Commercial</div></div>
+        <div class="b-metric"><div class="label">Current rating</div><div class="value ${tier==='urgent'?'red':tier==='opportunity'?'amber':'green'}">${currentLabel}</div></div>
+        <div class="b-metric"><div class="label">Dynamic rating</div><div class="dyn-wrap"><span class="dyn-arrow">if completed →</span><span class="value" id="dyn-${id}">${currentLabel}</span></div></div>
+        ${metricsHTML}
+        <div class="chevron">▸</div>
+      </div>
+      <div class="building-detail">${tableHTML}${ctaHTML}</div>
+    </div>`;
+}
+
+document.getElementById('urgent-list').innerHTML = PORTFOLIO.filter(b=>b.tier==='urgent').map(renderRow).join('');
+document.getElementById('opportunity-list').innerHTML = PORTFOLIO.filter(b=>b.tier==='opportunity').map(renderRow).join('');
+document.getElementById('compliant-list').innerHTML = PORTFOLIO.filter(b=>b.tier==='compliant').map(renderRow).join('');
+
+function onToggle(id){
+  const b = PORTFOLIO.find(x=>slug(x.name)===id);
+  const card = document.getElementById('card-'+id);
+  const checked = [...card.querySelectorAll('input[type=checkbox]:checked')];
+  const reduction = checked.reduce((sum,cb)=>sum+parseFloat(cb.dataset.kwh), 0);
+  const newKwh = Math.max(0, b.currentKwh - reduction);
+  const dynamicLabel = kwhToLabel(newKwh);
+  b.dynamicLabel = dynamicLabel; // cache for chart
+  const dynEl = document.getElementById('dyn-'+id);
+  dynEl.textContent = dynamicLabel;
+  dynEl.classList.toggle('dynamic-changed', dynamicLabel !== kwhToLabel(b.currentKwh));
+  renderChart();
+}
+
+// ---- Chart (fully reactive to PORTFOLIO + live dynamicLabel) ----
+const RANK = {"G":0,"F":1,"E":2,"D":3,"C":4,"B":5,"A2010":6,"A2015":7,"A2020":8};
+const svg = document.getElementById('risk-chart');
+const tooltip = document.getElementById('chart-tooltip');
+const W=900,H=340,padL=65,padR=20,padT=20,padB=50;
+const maxMonths = 60;
+function xPos(m){ return padL + (m/maxMonths)*(W-padL-padR); }
+function yPos(rank){ return H-padB - (rank/8)*(H-padT-padB); }
+function svgEl(tag, attrs){ const el=document.createElementNS('http://www.w3.org/2000/svg',tag); for(const k in attrs) el.setAttribute(k,attrs[k]); return el; }
+
+function complianceStatus(rank){
+  if (rank <= 2) return {cls:'fail', text:'Non-compliant — fails both 2030 & 2033 minimums'};
+  if (rank === 3) return {cls:'partial', text:'Compliant for 2030, fails 2033 minimum'};
+  return {cls:'ok', text:'Compliant through 2030 & 2033'};
+}
+
+function showTooltip(evt, b, which){
+  const currentLabel = kwhToLabel(b.currentKwh);
+  const dynamicLabel = b.dynamicLabel || currentLabel;
+  const completed = [...document.querySelectorAll(`#card-${slug(b.name)} input[type=checkbox]:checked`)].map(cb=>cb.dataset.name);
+  const curStat = complianceStatus(RANK[currentLabel]);
+  const dynStat = complianceStatus(RANK[dynamicLabel]);
+  const focusLabel = which === 'current' ? currentLabel : dynamicLabel;
+  const focusStat = which === 'current' ? curStat : dynStat;
+  let html = `<b>${b.name}</b>`;
+  html += `Current official rating: <b style="font-size:inherit;">${currentLabel}</b> — <span class="ct-status ${curStat.cls}">${curStat.text}</span><br>`;
+  html += `Dynamic rating (if ticked works completed): <b style="font-size:inherit;">${dynamicLabel}</b> — <span class="ct-status ${dynStat.cls}">${dynStat.text}</span>`;
+  if (completed.length) html += `<div class="ct-done">Completed works: ${completed.join(', ')}</div>`;
+  else html += `<div class="ct-done">No works marked completed yet</div>`;
+  tooltip.innerHTML = html;
+  tooltip.style.display = 'block';
+  positionTooltip(evt);
+}
+function positionTooltip(evt){
+  const rect = svg.getBoundingClientRect();
+  let left = evt.clientX - rect.left + 16;
+  let top = evt.clientY - rect.top - 10;
+  if (left + 240 > rect.width) left = evt.clientX - rect.left - 250;
+  tooltip.style.left = left + 'px';
+  tooltip.style.top = top + 'px';
+}
+function hideTooltip(){ tooltip.style.display = 'none'; }
+
+function renderChart(){
+  svg.innerHTML = "";
+  svg.appendChild(svgEl('rect',{x:padL,y:yPos(3.5),width:W-padL-padR,height:yPos(0)-yPos(3.5),fill:'#FBF1EF'}));
+  svg.appendChild(svgEl('rect',{x:padL,y:yPos(8),width:W-padL-padR,height:yPos(6)-yPos(8),fill:'#EEF4EE'}));
+  svg.appendChild(svgEl('line',{x1:padL,y1:yPos(2.5),x2:W-padR,y2:yPos(2.5),stroke:'#9C4A42','stroke-dasharray':'4,3'}));
+  svg.appendChild(svgEl('line',{x1:padL,y1:yPos(3.5),x2:W-padR,y2:yPos(3.5),stroke:'#AD7F32','stroke-dasharray':'4,3'}));
+  svg.appendChild(svgEl('line',{x1:padL,y1:yPos(6),x2:W-padR,y2:yPos(6),stroke:'#3C6E47','stroke-dasharray':'4,3'}));
+  svg.appendChild(svgEl('line',{x1:padL,y1:padT,x2:padL,y2:H-padB,stroke:'#bbb'}));
+  svg.appendChild(svgEl('line',{x1:padL,y1:H-padB,x2:W-padR,y2:H-padB,stroke:'#bbb'}));
+  Object.entries(RANK).forEach(([label,rank])=>{
+    const t = svgEl('text',{x:padL-8,y:yPos(rank)+4,'text-anchor':'end','font-size':'10.5',fill:'#6B7570'});
+    t.textContent = label; svg.appendChild(t);
+  });
+  [0,12,24,36,48,60].forEach(m=>{
+    const t = svgEl('text',{x:xPos(m),y:H-padB+18,'text-anchor':'middle','font-size':'10.5',fill:'#6B7570'});
+    t.textContent = m+'mo'; svg.appendChild(t);
+  });
+  PORTFOLIO.forEach(b=>{
+    const currentLabel = kwhToLabel(b.currentKwh);
+    const dynamicLabel = b.dynamicLabel || currentLabel;
+    const x = xPos(b.monthsToExpiry);
+    const yc = yPos(RANK[currentLabel]); const yd = yPos(RANK[dynamicLabel]);
+    svg.appendChild(svgEl('line',{x1:x,y1:yc,x2:x,y2:yd,stroke:'#ccc','stroke-width':1}));
+    const dotC = svgEl('circle',{cx:x-4,cy:yc,r:6,fill:'#9C4A42',style:'cursor:pointer;'});
+    const dotD = svgEl('circle',{cx:x+4,cy:yd,r:6,fill:'#3C6E47',style:'cursor:pointer;'});
+    dotC.addEventListener('mouseenter', e=>showTooltip(e,b,'current'));
+    dotC.addEventListener('mousemove', positionTooltip);
+    dotC.addEventListener('mouseleave', hideTooltip);
+    dotD.addEventListener('mouseenter', e=>showTooltip(e,b,'dynamic'));
+    dotD.addEventListener('mousemove', positionTooltip);
+    dotD.addEventListener('mouseleave', hideTooltip);
+    svg.appendChild(dotC); svg.appendChild(dotD);
+    const label = svgEl('text',{x:x,y:Math.min(yc,yd)-10,'text-anchor':'middle','font-size':'10',fill:'#333'});
+    label.textContent = b.name; svg.appendChild(label);
+  });
+}
+renderChart();
+</script>
+
+</body>
+</html>
